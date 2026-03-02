@@ -1,0 +1,1545 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Elternzeit-Finanzrechner</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f0f4f8; color: #333; }
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; text-align: center; }
+        .header h1 { font-size: 2em; margin-bottom: 5px; }
+        .header p { opacity: 0.9; font-size: 0.95em; }
+        .container { max-width: 1500px; margin: 0 auto; padding: 20px; }
+        .grid { display: grid; grid-template-columns: 320px 1fr; gap: 25px; }
+        @media (max-width: 1000px) { .grid { grid-template-columns: 1fr; } }
+        .card { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); margin-bottom: 20px; }
+        .card h2 { color: #667eea; margin-bottom: 15px; font-size: 1.1em; border-bottom: 2px solid #f0f0f0; padding-bottom: 8px; }
+        .card h3 { color: #555; margin: 15px 0 8px; font-size: 0.95em; }
+        .input-group { margin-bottom: 12px; }
+        .input-group label { display: block; margin-bottom: 4px; font-weight: 500; color: #555; font-size: 0.85em; }
+        .input-group input, .input-group select { width: 100%; padding: 8px 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 0.95em; }
+        .input-group input:focus, .input-group select:focus { outline: none; border-color: #667eea; }
+        .input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .slider-group { margin: 15px 0; padding: 12px; background: #f8f9fa; border-radius: 8px; }
+        .slider-group label { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 0.9em; }
+        .slider-group input[type="range"] { width: 100%; cursor: pointer; }
+        .slider-value { font-weight: bold; color: #667eea; min-width: 80px; text-align: right; }
+        .tabs { display: flex; gap: 3px; margin-bottom: 15px; background: #f0f0f0; padding: 4px; border-radius: 10px; }
+        .tab { flex: 1; padding: 10px 15px; background: transparent; border: none; border-radius: 8px; cursor: pointer; font-size: 0.9em; font-weight: 500; color: #666; transition: all 0.2s; }
+        .tab:hover { color: #667eea; }
+        .tab.active { background: white; color: #667eea; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 15px; }
+        .summary-item { text-align: center; padding: 15px 10px; background: #f8f9fa; border-radius: 10px; }
+        .summary-item .value { font-size: 1.3em; font-weight: bold; color: #667eea; }
+        .summary-item .label { font-size: 0.75em; color: #666; margin-top: 3px; }
+        .summary-item.positive .value { color: #10b981; }
+        .summary-item.negative .value { color: #ef4444; }
+        .summary-item.highlight { background: #667eea; }
+        .summary-item.highlight .value, .summary-item.highlight .label { color: white; }
+        .chart-container { height: 350px; margin: 15px 0; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.85em; }
+        th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid #eee; }
+        th { background: #f8f9fa; font-weight: 600; color: #555; position: sticky; top: 0; }
+        .amount { text-align: right; font-family: 'SF Mono', Monaco, monospace; }
+        .positive { color: #10b981; }
+        .negative { color: #ef4444; }
+        .diff-positive { background: #dcfce7; }
+        .diff-negative { background: #fee2e2; }
+        .baseline-info { background: #e0e7ff; border-left: 4px solid #667eea; padding: 12px; border-radius: 0 8px 8px 0; margin: 12px 0; font-size: 0.85em; }
+        .comparison-box { display: grid; grid-template-columns: 1fr auto 1fr; gap: 15px; align-items: center; margin: 20px 0; }
+        .comparison-item { text-align: center; padding: 20px; border-radius: 12px; }
+        .comparison-item.baseline { background: #f0f0f0; }
+        .comparison-item.current { background: #e0e7ff; }
+        .comparison-arrow { font-size: 2em; color: #667eea; }
+        .comparison-item .title { font-size: 0.85em; color: #666; margin-bottom: 5px; }
+        .comparison-item .amount { font-size: 1.8em; font-weight: bold; }
+        .diff-display { text-align: center; padding: 15px; background: #f8f9fa; border-radius: 10px; margin: 15px 0; }
+        .diff-display .diff-value { font-size: 2em; font-weight: bold; }
+        .diff-display .diff-label { font-size: 0.9em; color: #666; }
+        .table-scroll { max-height: 400px; overflow-y: auto; }
+        .info-text { font-size: 0.8em; color: #888; margin-top: 5px; }
+        .mietstufe-badge { display:inline-flex; align-items:center; background:#e0e7ff; color:#3730a3; border-radius:6px; padding:3px 10px; font-size:0.8em; font-weight:600; }
+        .mietstufe-badge.unbekannt { background:#fef3c7; color:#92400e; }
+
+        /* ── Mobile: Tab-Select (auf Desktop ausgeblendet) ── */
+        .tab-select { display: none; width: 100%; padding: 11px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 1em; font-weight: 500; color: #555; background: white; margin-bottom: 15px; cursor: pointer; }
+
+        /* ── Mobile: Sidebar-Toggle (auf Desktop ausgeblendet) ── */
+        .sidebar-toggle { display: none; width: 100%; padding: 13px 16px; background: #667eea; color: white; border: none; border-radius: 10px; cursor: pointer; font-size: 0.95em; font-weight: 600; margin-bottom: 12px; align-items: center; justify-content: center; gap: 8px; }
+
+        /* ── Breakpoint 640 px: echtes Smartphone-Layout ── */
+        @media (max-width: 640px) {
+            .header { padding: 16px 12px; }
+            .header h1 { font-size: 1.4em; }
+            .header p { font-size: 0.82em; }
+            .container { padding: 10px; }
+            .card { padding: 14px 12px; }
+
+            /* Tab-Buttons ausblenden, Select-Dropdown einblenden */
+            .tabs { display: none; }
+            .tab-select { display: block; }
+
+            /* Sidebar-Toggle sichtbar machen */
+            .sidebar-toggle { display: flex; }
+
+            /* Summary-Grid: 3 kompakte Kacheln pro Zeile */
+            .summary-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+            .summary-item { padding: 10px 6px; }
+            .summary-item .value { font-size: 1.05em; }
+            .summary-item .label { font-size: 0.68em; }
+
+            /* Comparison-Box: gestapelt statt nebeneinander */
+            .comparison-box { grid-template-columns: 1fr; }
+            .comparison-arrow { display: none; }
+            .comparison-item { padding: 14px; }
+            .comparison-item .amount { font-size: 1.4em; }
+
+            /* Charts etwas niedriger */
+            .chart-container { height: 260px; }
+
+            /* Detail-Tabelle: horizontales Scrollen ermöglichen */
+            .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+            table { font-size: 0.78em; min-width: 600px; }
+            th, td { padding: 8px 5px; }
+
+            /* Größere Touch-Targets für Inputs */
+            .input-group input, .input-group select { padding: 11px 10px; font-size: 1em; }
+
+            /* Kompaktere Kennzahlen-Anzeige */
+            .diff-display .diff-value { font-size: 1.5em; }
+            .baseline-info { font-size: 0.82em; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Elternzeit-Finanzrechner</h1>
+        <p>Live-Berechnung der finanziellen Auswirkungen verschiedener Elternzeit-Szenarien</p>
+    </div>
+
+    <div class="container">
+        <div class="grid">
+            <!-- Eingabeformular -->
+            <div class="sidebar">
+                <button class="sidebar-toggle" id="sidebar-toggle" onclick="toggleSidebar()">&#9660; Eingaben anzeigen / bearbeiten</button>
+                <div id="sidebar-content">
+                <div class="card">
+                    <h2>Basisdaten</h2>
+
+                    <h3>Netto-Einkommen</h3>
+                    <div class="input-row">
+                        <div class="input-group">
+                            <label>Ich (Netto/Monat)</label>
+                            <input type="number" id="netto_ich" value="0" oninput="berechneAlles()">
+                        </div>
+                        <div class="input-group">
+                            <label>Partner (Netto/Monat)</label>
+                            <input type="number" id="netto_partner" value="0" oninput="berechneAlles()">
+                        </div>
+                    </div>
+
+                    <h3>Brutto-Einkommen</h3>
+                    <div class="input-row">
+                        <div class="input-group">
+                            <label>Ich (Brutto/Monat)</label>
+                            <input type="number" id="brutto_ich" value="0" oninput="berechneAlles()">
+                        </div>
+                        <div class="input-group">
+                            <label>Partner (Brutto/Monat)</label>
+                            <input type="number" id="brutto_partner" value="0" oninput="berechneAlles()">
+                        </div>
+                    </div>
+
+                    <h3>Wohnort &amp; Wohnung</h3>
+                    <div class="input-group">
+                        <label>Stadt / Gemeinde</label>
+                        <input type="text" id="wohnort" list="wohnort-list" placeholder="z.B. Berlin, München, Heilbronn …" oninput="updateMietstufe()">
+                        <datalist id="wohnort-list"></datalist>
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;">
+                            <span id="mietstufe-badge" class="mietstufe-badge" style="display:none;"></span>
+                            <select id="mietstufe_manual" onchange="berechneAlles()" style="font-size:0.82em;padding:5px 8px;border:1px solid #ddd;border-radius:6px;background:white;color:#555;">
+                                <option value="">Mietstufe manuell …</option>
+                                <option value="1">Mietstufe I</option>
+                                <option value="2">Mietstufe II</option>
+                                <option value="3">Mietstufe III</option>
+                                <option value="4">Mietstufe IV</option>
+                                <option value="5">Mietstufe V</option>
+                                <option value="6">Mietstufe VI</option>
+                                <option value="7">Mietstufe VII</option>
+                            </select>
+                        </div>
+                        <div class="info-text" style="margin-top:4px;">Ohne Angabe wird Mietstufe IV verwendet.</div>
+                    </div>
+                    <div class="input-row">
+                        <div class="input-group">
+                            <label>Kaltmiete + Nebenkosten <span class="info-text" style="font-weight:normal;">(ohne Warmwasser, Stellplatz)</span></label>
+                            <input type="number" id="kaltmiete" value="0" oninput="berechneAlles()">
+                        </div>
+                        <div class="input-group">
+                            <label>Heizkosten/Monat</label>
+                            <input type="number" id="heizkosten" value="0" oninput="berechneAlles()">
+                        </div>
+                    </div>
+
+                    <h3>Kinder</h3>
+                    <div class="input-row">
+                        <div class="input-group">
+                            <label>Vorhandene Kinder</label>
+                            <input type="number" id="kinder_vorhanden" value="0" min="0" oninput="updateBuTFelder(); berechneAlles()">
+                        </div>
+                        <div class="input-group">
+                            <label>Davon in Schule (≥6J)</label>
+                            <input type="number" id="kinder_schule" value="0" min="0" oninput="updateBuTFelder(); berechneAlles()">
+                        </div>
+                    </div>
+
+                    <h3>Kita-Kosten (neues Baby)</h3>
+                    <div class="input-row">
+                        <div class="input-group">
+                            <label>Kita-Gebühr/Monat</label>
+                            <input type="number" id="kita_gebuehr" value="0" oninput="berechneAlles()">
+                        </div>
+                        <div class="input-group">
+                            <label>Essensgeld/Monat</label>
+                            <input type="number" id="kita_essen" value="0" oninput="berechneAlles()">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h2>BuT-Leistungen (§28 SGB II)</h2>
+                    <div class="info-text" style="margin-bottom: 10px;">
+                        Anspruch bei Bezug von Wohngeld oder Kinderzuschlag
+                    </div>
+                    <div class="input-group">
+                        <label>Geburtsmonat Baby</label>
+                        <select id="geburtsmonat" onchange="berechneAlles()" style="width: 100%; padding: 8px 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 0.95em;">
+                            <option value="1">Januar</option>
+                            <option value="2">Februar</option>
+                            <option value="3">März</option>
+                            <option value="4">April</option>
+                            <option value="5">Mai</option>
+                            <option value="6">Juni</option>
+                            <option value="7">Juli</option>
+                            <option value="8">August</option>
+                            <option value="9">September</option>
+                            <option value="10">Oktober</option>
+                            <option value="11">November</option>
+                            <option value="12">Dezember</option>
+                        </select>
+                    </div>
+                    <div id="but-felder"></div>
+                    <div class="info-text" style="margin-top: 10px;">
+                        Schulbedarf: 130€ (1. Aug) + 65€ (1. Feb) pro Schulkind (§28 Abs. 3)<br>
+                        Teilhabe: 15€/Monat pro Kind unter 18 (§28 Abs. 7)
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h2>Elternzeit-Szenario</h2>
+
+                    <div style="background: #e0e7ff; padding: 10px; border-radius: 6px; margin-bottom: 12px; font-size: 0.85em;">
+                        <strong>Mutter: Monate 1-6 ab Geburt (fest)</strong>
+                    </div>
+
+                    <div class="slider-group">
+                        <label>
+                            <span>Mutter zusätzlich</span>
+                            <span class="slider-value" id="mutter_zusatz_dauer_val">6 Monate</span>
+                        </label>
+                        <input type="range" id="mutter_zusatz_dauer" min="0" max="30" value="6" oninput="updateSlider('mutter_zusatz_dauer'); berechneAlles()">
+                    </div>
+
+                    <div class="slider-group">
+                        <label>
+                            <span>Mutter zusätzlich ab</span>
+                            <span class="slider-value" id="mutter_zusatz_start_val">Monat 7</span>
+                        </label>
+                        <input type="range" id="mutter_zusatz_start" min="7" max="36" value="7" oninput="updateSlider('mutter_zusatz_start'); berechneAlles()">
+                    </div>
+
+                    <div class="slider-group">
+                        <label>
+                            <span>Mutter EG-Art</span>
+                        </label>
+                        <select id="mutter_eg_art" onchange="toggleEGPlus('mutter'); berechneAlles()" style="width: 100%; padding: 6px 8px; border: 1px solid #ddd; border-radius: 6px; font-size: 0.9em;">
+                            <option value="basis">Basiselterngeld</option>
+                            <option value="plus">ElterngeldPlus</option>
+                        </select>
+                    </div>
+                    <div class="slider-group" id="mutter_teilzeit_group" style="display: none;">
+                        <label>
+                            <span>Mutter Teilzeit</span>
+                            <span class="slider-value" id="mutter_teilzeit_val">50%</span>
+                        </label>
+                        <input type="range" id="mutter_teilzeit" min="25" max="75" step="5" value="50" oninput="updateTeilzeitSlider('mutter'); berechneAlles()">
+                    </div>
+
+                    <div class="slider-group">
+                        <label>
+                            <span>Vater Dauer</span>
+                            <span class="slider-value" id="vater_dauer_val">0 Monate</span>
+                        </label>
+                        <input type="range" id="vater_dauer" min="0" max="24" value="0" oninput="updateSlider('vater_dauer'); berechneAlles()">
+                    </div>
+
+                    <div class="slider-group">
+                        <label>
+                            <span>Vater ab</span>
+                            <span class="slider-value" id="vater_start_val">Monat 7</span>
+                        </label>
+                        <input type="range" id="vater_start" min="1" max="36" value="7" oninput="updateSlider('vater_start'); berechneAlles()">
+                    </div>
+
+                    <div class="slider-group">
+                        <label>
+                            <span>Vater EG-Art</span>
+                        </label>
+                        <select id="vater_eg_art" onchange="toggleEGPlus('vater'); berechneAlles()" style="width: 100%; padding: 6px 8px; border: 1px solid #ddd; border-radius: 6px; font-size: 0.9em;">
+                            <option value="basis">Basiselterngeld</option>
+                            <option value="plus">ElterngeldPlus</option>
+                        </select>
+                    </div>
+                    <div class="slider-group" id="vater_teilzeit_group" style="display: none;">
+                        <label>
+                            <span>Vater Teilzeit</span>
+                            <span class="slider-value" id="vater_teilzeit_val">50%</span>
+                        </label>
+                        <input type="range" id="vater_teilzeit" min="25" max="75" step="5" value="50" oninput="updateTeilzeitSlider('vater'); berechneAlles()">
+                    </div>
+
+                    <div class="slider-group">
+                        <label>
+                            <span>Baby in Kita ab</span>
+                            <span class="slider-value" id="kita_start_val">Monat 12</span>
+                        </label>
+                        <input type="range" id="kita_start" min="2" max="36" value="12" oninput="updateSlider('kita_start'); berechneAlles()">
+                    </div>
+
+                    <div style="border-top: 1px solid #eee; margin: 12px 0 8px; padding-top: 10px;">
+                        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+                            <input type="checkbox" id="kiz_optimierung" onchange="berechneAlles()" style="width:auto;margin:0;">
+                            <label for="kiz_optimierung" style="margin-bottom:0;cursor:pointer;font-size:0.85em;font-weight:500;">KiZ-Antrag optimieren</label>
+                        </div>
+                        <div class="info-text">Wartet bis der vollständige 6-Monats-Bemessungszeitraum in der Vater-Elternzeit liegt → niedrigeres Durchschnittseinkommen → höherer KiZ-Betrag. Wohngeld überbrückt die Wartezeit.</div>
+                        <div id="kiz-opt-info" style="display:none; background:#fef3c7; padding:8px; border-radius:6px; margin-top:6px; font-size:0.8em;"></div>
+                    </div>
+
+                    <div id="eg-hinweis" style="background: #fef3c7; padding: 8px; border-radius: 6px; font-size: 0.8em; margin-top: 5px;"></div>
+                </div>
+
+                <div class="card">
+                    <h2>WoGG-Einkommensberechnung</h2>
+                    <div class="info-text" style="margin-bottom: 10px;">
+                        Korrekturen für präzisere Wohngeld-Berechnung (§16, §18 WoGG)
+                    </div>
+
+                    <h3>Werbungskosten (§16 WoGG)</h3>
+                    <div class="input-row">
+                        <div class="input-group">
+                            <label>Ich (jährlich)</label>
+                            <input type="number" id="wk_ich" value="0" oninput="berechneAlles()">
+                        </div>
+                        <div class="input-group">
+                            <label>Partner (jährlich)</label>
+                            <input type="number" id="wk_partner" value="0" oninput="berechneAlles()">
+                        </div>
+                    </div>
+
+                    <h3>Geleisteter Unterhalt (§18 WoGG)</h3>
+                    <div class="input-group">
+                        <label>Geleisteter Unterhalt / Monat</label>
+                        <input type="number" id="unterhalt_abzug" value="0" oninput="berechneAlles()">
+                        <div class="info-text" style="margin-top: 4px;">
+                            Zahlungen an Personen außerhalb des Haushalts (z.B. unterhaltsbedürftige Eltern, getrennt lebende Kinder).<br>
+                            Wird nach dem 30 %-Pauschalabzug vom WoGG-Einkommen abgezogen (§ 18 Satz 1 Nr. 4 WoGG) → erhöht Wohngeld.
+                        </div>
+                    </div>
+
+                    <h3>Elterngeld-Anrechnung §16 WoGG</h3>
+                    <div class="input-group" style="display:flex;align-items:center;gap:8px;margin-bottom:0;">
+                        <input type="checkbox" id="eg_abzug_wogg" onchange="berechneAlles()" style="width:auto;margin:0;">
+                        <label for="eg_abzug_wogg" style="margin-bottom:0;cursor:pointer;">16,7% Abzug auf Elterngeld (§16 WoGG)</label>
+                    </div>
+                </div>
+
+                <div class="baseline-info">
+                    <strong>Baseline-Szenario:</strong><br>
+                    Mutter: 12 Monate (6 fest + 6 ab Monat 7)<br>
+                    Vater: 0 Monate<br>
+                    Baby: Kita ab Monat 12
+                </div>
+                </div><!-- /sidebar-content -->
+            </div>
+
+            <!-- Ergebnisse -->
+            <div class="main">
+                <div class="tabs">
+                    <button class="tab active" onclick="showTab('vergleich')">Baseline-Vergleich</button>
+                    <button class="tab" onclick="showTab('uebersicht')">Übersicht</button>
+                    <button class="tab" onclick="showTab('details')">Monatsdetails</button>
+                    <button class="tab" onclick="showTab('leistungen')">Staatliche Leistungen</button>
+                    <button class="tab" onclick="showTab('formeln')">Berechnungsgrundlagen</button>
+                </div>
+                <select class="tab-select" id="tab-select" onchange="showTab(this.value)">
+                    <option value="vergleich">Baseline-Vergleich</option>
+                    <option value="uebersicht">Übersicht</option>
+                    <option value="details">Monatsdetails</option>
+                    <option value="leistungen">Staatliche Leistungen</option>
+                    <option value="formeln">Berechnungsgrundlagen</option>
+                </select>
+
+                <!-- TAB: Baseline-Vergleich -->
+                <div id="tab-vergleich" class="tab-content active">
+                    <div class="card">
+                        <h2>Vergleich zum Baseline-Szenario (36 Monate)</h2>
+                        <div class="comparison-box">
+                            <div class="comparison-item baseline">
+                                <div class="title">BASELINE</div>
+                                <div class="amount" id="baseline-total">0 €</div>
+                                <div class="info-text">Partner 12M, Ich 0M</div>
+                            </div>
+                            <div class="comparison-arrow">→</div>
+                            <div class="comparison-item current">
+                                <div class="title">AKTUELLES SZENARIO</div>
+                                <div class="amount" id="current-total">0 €</div>
+                                <div class="info-text" id="current-scenario-text">Partner 12M, Ich 0M</div>
+                            </div>
+                        </div>
+                        <div class="diff-display">
+                            <div class="diff-value" id="diff-total">0 €</div>
+                            <div class="diff-label">Differenz über 36 Monate</div>
+                        </div>
+                        <div id="chart-vergleich" class="chart-container"></div>
+                    </div>
+                    <div class="card">
+                        <h2>Monatliche Differenz zum Baseline</h2>
+                        <div class="table-scroll">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Monat</th>
+                                        <th class="amount">Baseline</th>
+                                        <th class="amount">Aktuell</th>
+                                        <th class="amount">Differenz</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="diff-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB: Übersicht -->
+                <div id="tab-uebersicht" class="tab-content">
+                    <div class="card">
+                        <h2>Zusammenfassung (36 Monate)</h2>
+                        <div class="summary-grid" id="summary-grid"></div>
+                    </div>
+                    <div class="card">
+                        <h2>Einkommensverlauf</h2>
+                        <div id="chart-einkommen" class="chart-container"></div>
+                    </div>
+                </div>
+
+                <!-- TAB: Details -->
+                <div id="tab-details" class="tab-content">
+                    <div class="card">
+                        <h2>Monatsübersicht - Aktuelles Szenario</h2>
+                        <div class="table-scroll">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Monat</th>
+                                        <th class="amount">Gehalt</th>
+                                        <th class="amount">Elterngeld</th>
+                                        <th class="amount">Kindergeld</th>
+                                        <th class="amount">WG-Eink. (Y)</th>
+                                        <th class="amount">Wohngeld</th>
+                                        <th class="amount">Kinderzuschlag</th>
+                                        <th class="amount" title="BuT-Bildungsleistungen (ohne Kita-Erstattung)">BuT (Bildung)</th>
+                                        <th class="amount" title="Kita-Kosten nach Abzug der BuT-Erstattung">Kita (netto)</th>
+                                        <th class="amount"><strong>Gesamteinkommen</strong></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="detail-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB: Leistungen -->
+                <div id="tab-leistungen" class="tab-content">
+                    <div class="card">
+                        <h2>Staatliche Leistungen im Zeitverlauf</h2>
+                        <div id="chart-leistungen" class="chart-container"></div>
+                    </div>
+                    <div class="card">
+                        <h2>Erläuterungen</h2>
+                        <p style="margin-bottom: 10px;"><strong>Elterngeld:</strong> 67% vom Netto (min. 300€, max. 1.800€), 12+2 Monate für Paare</p>
+                        <p style="margin-bottom: 10px;"><strong>ElterngeldPlus:</strong> Teilzeit + EG+ (min. 150€, max. 900€), 1 Monat = 0,5 MB → doppelte Dauer möglich</p>
+                        <p style="margin-bottom: 10px;"><strong>Kindergeld:</strong> 250€ pro Kind/Monat</p>
+                        <p style="margin-bottom: 10px;"><strong>Kinderzuschlag:</strong> Bis 292€/Kind wenn Einkommen zu hoch für Bürgergeld aber zu niedrig für Eigenbedarf</p>
+                        <p style="margin-bottom: 10px;"><strong>Wohngeld:</strong> Abhängig von Haushaltsgröße, Einkommen und Mietstufe</p>
+                        <p><strong>Bildungs- und Teilhabepaket (BuT):</strong> Schulbedarf (130€ Aug + 65€ Feb), Mittagessen, Ausflüge, Teilhabe (15€/Kind), Kita-Erstattung bei Bezug von Wohngeld/Kinderzuschlag</p>
+                    </div>
+                </div>
+
+                <!-- TAB: Berechnungsgrundlagen -->
+                <div id="tab-formeln" class="tab-content">
+                    <div class="card">
+                        <h2>Elterngeld-Berechnung</h2>
+                        <div style="background: #f8f9fa; padding: 15px; border-radius: 8px; font-family: monospace; font-size: 0.9em; margin-bottom: 15px;">
+                            <strong>Konstanten:</strong><br>
+                            ELTERNGELD_MIN = 300 €<br>
+                            ELTERNGELD_MAX = 1.800 €
+                        </div>
+                        <p style="margin-bottom: 10px;"><strong>Ersatzrate abhängig vom Nettoeinkommen:</strong></p>
+                        <table style="margin-bottom: 15px;">
+                            <tr><th>Netto-Einkommen</th><th>Ersatzrate</th><th>Formel</th></tr>
+                            <tr><td>≤ 1.000 €</td><td>67% - 100%</td><td><code>0.67 + (1000 - Netto) / 1000 × 0.33</code></td></tr>
+                            <tr><td>1.001 - 1.200 €</td><td>67%</td><td><code>0.67</code></td></tr>
+                            <tr><td>> 1.200 €</td><td>65% - 67%</td><td><code>max(0.65, 0.67 - (Netto - 1200) / 2 × 0.001)</code></td></tr>
+                        </table>
+                        <div style="background: #e0e7ff; padding: 12px; border-radius: 8px;">
+                            <strong>Formel:</strong> Elterngeld = Netto × Ersatzrate<br>
+                            <strong>Begrenzt auf:</strong> min. 300 €, max. 1.800 €<br>
+                            <strong>Bezugsdauer:</strong> 12 Monate (+ 2 Partnermonate bei Aufteilung)
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h2>ElterngeldPlus-Berechnung (BEEG §4a-4d)</h2>
+                        <div style="background: #f8f9fa; padding: 15px; border-radius: 8px; font-family: monospace; font-size: 0.9em; margin-bottom: 15px;">
+                            <strong>Konstanten:</strong><br>
+                            EGPLUS_MIN = 150 €<br>
+                            EGPLUS_MAX = 900 €
+                        </div>
+                        <p style="margin-bottom: 10px;"><strong>Berechnungsschritte:</strong></p>
+                        <div style="background: #f8f9fa; padding: 12px; border-radius: 8px; font-family: monospace; font-size: 0.85em; margin-bottom: 15px;">
+                            1. BasisEG = berechneElterngeld(Netto_vorher)<br>
+                            2. Differenz = Netto_vorher × (1 - Teilzeitanteil)<br>
+                            3. Ersatzrate = wie bei Basiselterngeld (abhängig von Netto_vorher)<br>
+                            4. EG+ = min(Differenz × Ersatzrate, BasisEG / 2)<br>
+                            5. EG+ = max(150 €, min(900 €, EG+))
+                        </div>
+                        <h3 style="margin-top: 15px;">Monatsbeträge (MB) - Vergleich</h3>
+                        <table style="margin: 10px 0;">
+                            <tr><th>Art</th><th>MB pro Monat</th><th>Beschreibung</th></tr>
+                            <tr><td>Basiselterngeld</td><td><strong>1,0 MB</strong></td><td>Volle Elternzeit, kein Gehalt</td></tr>
+                            <tr><td>ElterngeldPlus</td><td><strong>0,5 MB</strong></td><td>Teilzeit + EG+, doppelte Dauer möglich</td></tr>
+                        </table>
+                        <div style="background: #fff3cd; border-left: 4px solid #ffc107; padding: 12px; border-radius: 0 8px 8px 0; margin: 15px 0;">
+                            <strong>Max. 14 MB gesamt, max. 12 MB pro Person</strong><br>
+                            Beispiel: 12M Basis = 12 MB, 24M EG+ = 12 MB
+                        </div>
+                        <h3 style="margin-top: 15px;">Rechenbeispiel (Netto 2.400 €, 50% Teilzeit)</h3>
+                        <div style="background: #d1fae5; padding: 12px; border-radius: 8px; font-family: monospace; font-size: 0.85em;">
+                            BasisEG = 2.400 × 0,65 = 1.560 €<br>
+                            Differenz = 2.400 × 0,50 = 1.200 €<br>
+                            EG+ = min(1.200 × 0,65, 1.560/2) = min(780, 780) = 780 €<br>
+                            Kappen: max(150, min(900, 780)) = <strong>780 €</strong><br><br>
+                            <strong>Vergleich über Gesamtdauer:</strong><br>
+                            Basis: 12M × 1.560 € = 18.720 € (kein Gehalt)<br>
+                            EG+: 24M × (1.200 + 780) € = 47.520 € (Teilzeit + EG+)
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h2>Kindergeld</h2>
+                        <div style="background: #f8f9fa; padding: 15px; border-radius: 8px; font-family: monospace; font-size: 0.9em; margin-bottom: 15px;">
+                            <strong>Konstante:</strong><br>
+                            KINDERGELD_PRO_KIND = 250 €/Monat
+                        </div>
+                        <div style="background: #e0e7ff; padding: 12px; border-radius: 8px;">
+                            <strong>Formel:</strong> Kindergeld = Anzahl_Kinder × 250 €<br>
+                            <strong>Rechtsgrundlage:</strong> §66 EStG (einheitlicher Betrag seit 2023)
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h2>Wohngeld-Berechnung nach WoGG §19</h2>
+                        <div style="background: #fff3cd; border-left: 4px solid #ffc107; padding: 12px; border-radius: 0 8px 8px 0; margin-bottom: 15px;">
+                            <strong>Beispiel: 6 Personen (2 Erw. + 4 Kinder), Mietstufe IV</strong>
+                        </div>
+                        <div style="background: #e0e7ff; padding: 15px; border-radius: 8px; margin-bottom: 15px;">
+                            <strong>Kernformel nach §19 Abs. 1 WoGG:</strong><br>
+                            <code style="font-size: 1.1em; display: block; margin: 10px 0; padding: 10px; background: white; border-radius: 4px;">
+                            Wohngeld = 1,15 × (M – (a + b×M + c×Y) × Y)
+                            </code>
+                            <em>M = zu berücksichtigende Miete, Y = monatliches Gesamteinkommen</em>
+                        </div>
+                        <h3 style="margin-top: 15px;">Schritt 1: Höchstbetrag für Miete (Anlage 1, Beispiel Mietstufe IV)</h3>
+                        <table style="margin: 10px 0; font-size: 0.85em;">
+                            <tr><th>Personen</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6+</th></tr>
+                            <tr><td>Höchstbetrag €</td><td>511</td><td>619</td><td>737</td><td>858</td><td>982</td><td>+119/Pers.</td></tr>
+                        </table>
+                        <div style="background: #f8f9fa; padding: 10px; border-radius: 6px; font-family: monospace; font-size: 0.85em;">
+                            6 Personen: 982 + 119 = <strong>1.101 €</strong>
+                        </div>
+                        <h3 style="margin-top: 15px;">Schritt 2: Heizkostenentlastung (§12 Abs. 6)</h3>
+                        <table style="margin: 10px 0; font-size: 0.85em;">
+                            <tr><th>Personen</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6+</th></tr>
+                            <tr><td>Betrag €</td><td>110,40</td><td>142,60</td><td>170,20</td><td>197,80</td><td>225,40</td><td>+27,60/P.</td></tr>
+                        </table>
+                        <div style="background: #f8f9fa; padding: 10px; border-radius: 6px; font-family: monospace; font-size: 0.85em;">
+                            6 Personen: 225,40 + 27,60 = <strong>253,00 €</strong>
+                        </div>
+                        <h3 style="margin-top: 15px;">Schritt 3: Klimakomponente (§12 Abs. 7)</h3>
+                        <table style="margin: 10px 0; font-size: 0.85em;">
+                            <tr><th>Personen</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6+</th></tr>
+                            <tr><td>Betrag €</td><td>19,20</td><td>24,80</td><td>29,60</td><td>34,40</td><td>39,20</td><td>+4,80/P.</td></tr>
+                        </table>
+                        <div style="background: #f8f9fa; padding: 10px; border-radius: 6px; font-family: monospace; font-size: 0.85em;">
+                            6 Personen: 39,20 + 4,80 = <strong>44,00 €</strong>
+                        </div>
+                        <h3 style="margin-top: 15px;">Schritt 4: Zu berücksichtigende Miete M (§11)</h3>
+                        <div style="background: #f8f9fa; padding: 10px; border-radius: 6px; font-family: monospace; font-size: 0.85em;">
+                            <strong>Wichtig:</strong> Kaltmiete OHNE Heizkosten! (§9 Abs. 2)<br><br>
+                            <strong>Formel:</strong><br>
+                            M = min(Kaltmiete, Höchstbetrag + Klimakomponente) + Heizkostenentlastung<br><br>
+                            <strong>Maximum für 6 Personen:</strong><br>
+                            M_max = 1.101 + 44 + 253 = <strong>1.398 €</strong>
+                        </div>
+                        <h3 style="margin-top: 15px;">Schritt 5: Gesamteinkommen Y (§13-16)</h3>
+                        <div style="background: #fff3cd; border-left: 4px solid #ffc107; padding: 12px; border-radius: 0 8px 8px 0; margin-bottom: 10px;">
+                            <strong>Wichtig: Unterschiedliche Behandlung!</strong>
+                        </div>
+                        <div style="background: #f8f9fa; padding: 10px; border-radius: 6px; font-family: monospace; font-size: 0.85em;">
+                            <strong>Gehalt (Brutto):</strong> Werbungskosten abziehen, dann 30% Pauschalabzug (§16)<br>
+                            → <strong>Gehalt_netto = (Brutto – WK_monatlich) × 0,70</strong><br><br>
+                            <strong>Elterngeld (§16):</strong> Optional ~16,7% pauschaler Abzug (§16 WoGG)<br>
+                            → Standard: 1:1 angerechnet | Mit Abzug: × (1 – 1/6)<br><br>
+                            <strong>Unterhalt (§18 Satz 1 Nr. 4):</strong> Geleisteter Unterhalt (an Personen außerhalb des Haushalts) wird nach dem 30 %-Pauschalabzug vom WoGG-Einkommen Y abgezogen → erhöht Wohngeld und mindert Gesamteinkommen<br><br>
+                            <code>Y = max(0, Brutto – WK) × 0,70 + EG × (1 – Abzugsrate) – Unterhalt</code>
+                        </div>
+                        <h3 style="margin-top: 15px;">Schritt 6: Koeffizienten a, b, c (Anlage 2)</h3>
+                        <table style="margin: 10px 0; font-size: 0.85em; width: 100%;">
+                            <tr><th>Personen</th><th>a</th><th>b</th><th>c</th></tr>
+                            <tr><td>1</td><td>0,04</td><td>0,0004797</td><td>0,0000408</td></tr>
+                            <tr><td>2</td><td>0,03</td><td>0,0003571</td><td>0,0000304</td></tr>
+                            <tr><td>3</td><td>0,02</td><td>0,0002917</td><td>0,0000245</td></tr>
+                            <tr><td>4</td><td>0,01</td><td>0,0002163</td><td>0,0000176</td></tr>
+                            <tr><td>5</td><td>0</td><td>0,0001907</td><td>0,0000172</td></tr>
+                            <tr><td>6</td><td>-0,01</td><td>0,0001722</td><td>0,0000166</td></tr>
+                        </table>
+                        <h3 style="margin-top: 15px;">Schritt 7: Berechnung (Anlage 3)</h3>
+                        <div style="background: #d1fae5; padding: 12px; border-radius: 8px; font-family: monospace; font-size: 0.9em;">
+                            z1 = a + b × M + c × Y<br>
+                            Wohngeld = Rundung(1,15 × (M – z1 × Y))<br>
+                            <em>Unter 10 € entfällt der Anspruch (§19 Abs. 2)</em><br>
+                            <em>Mindestens 65 € wenn Anspruch besteht (§19 Abs. 3, ab 1.1.2025)</em>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h2>Kinderzuschlag-Berechnung nach §6a BKGG</h2>
+                        <div style="background: #fff3cd; border-left: 4px solid #ffc107; padding: 12px; border-radius: 0 8px 8px 0; margin-bottom: 15px;">
+                            <strong>Bemessungs- und Bewilligungszeitraum (§6a Abs. 7+8):</strong><br>
+                            • <strong>Bemessungszeitraum:</strong> Durchschnitt der 6 Monate VOR Antragstellung<br>
+                            • <strong>Bewilligungszeitraum:</strong> 6 Monate ab Antragstellung<br>
+                            • Änderungen während Bewilligung werden NICHT berücksichtigt<br>
+                            • <strong>Simulation:</strong> Prüfung jeden Monat als möglichen Antragszeitpunkt (optimale Antragstellung)
+                        </div>
+                        <h3 style="margin-top: 15px;">Schritt 1: Höchstbetrag pro Kind (§6a Abs. 2)</h3>
+                        <div style="background: #f8f9fa; padding: 10px; border-radius: 6px; font-family: monospace; font-size: 0.85em;">
+                            KiZ_max = <strong>292 €</strong> pro Kind (inkl. 25€ Sofortzuschlag)
+                        </div>
+                        <h3 style="margin-top: 15px;">Schritt 2: Mindesteinkommensgrenze (§6a Abs. 1 Nr. 2)</h3>
+                        <div style="background: #f8f9fa; padding: 10px; border-radius: 6px; font-family: monospace; font-size: 0.85em;">
+                            • Paare: mind. <strong>900 €</strong> Erwerbseinkommen (ohne Wohngeld, KG, KiZ)<br>
+                            • Alleinerziehende: mind. <strong>600 €</strong>
+                        </div>
+                        <h3 style="margin-top: 15px;">Schritt 3: Gesamtbedarf der Eltern (§6a Abs. 5)</h3>
+                        <div style="background: #f8f9fa; padding: 10px; border-radius: 6px; font-family: monospace; font-size: 0.85em;">
+                            <strong>Regelbedarfsstufen 2026 (RBSFV 2026):</strong><br>
+                            • Stufe 2 (Partner): <strong>506 €</strong><br>
+                            • Stufe 5 (Kinder 6-13): 390 €<br>
+                            • Stufe 6 (Kinder 0-5): 357 €<br><br>
+                            <strong>Anteilige Wohnkosten der Eltern nach 12. Existenzminimumbericht:</strong><br>
+                            Elternanteil = Warmmiete × 574 / (574 + Kinder × 129)<br>
+                            (574 = Unterkunftsbedarf Elternpaar, 129 = je Kind – nicht einfacher Kopfteil!)<br><br>
+                            Gesamtbedarf_Eltern = 2 × 506 € + Warmmiete × Elternanteil<br><br>
+                            <strong>Beispiel 6 Personen (4 Kinder):</strong><br>
+                            Elternanteil = 574 / (574 + 4×129) = 574/1.090 = 52,7 %<br>
+                            = 1.012 € + 1.530 € × 52,7 % = <strong>1.818 €</strong><br>
+                            <em>(vs. früherer Kopfteil 2/6: 33,3 % → 1.522 €)</em>
+                        </div>
+                        <h3 style="margin-top: 15px;">Schritt 4: Einkommen der Eltern</h3>
+                        <div style="background: #f8f9fa; padding: 10px; border-radius: 6px; font-family: monospace; font-size: 0.85em;">
+                            Einkommen_Eltern = <strong>Netto</strong>-Erwerbseinkommen + Elterngeld<br>
+                            <em>(Netto ≈ SGB II §§11-11b bereinigtes Einkommen; ohne Wohngeld, Kindergeld, KiZ)</em><br>
+                            <em>Bemessungszeitraum: Durchschnitt der 6 Monate vor Antrag</em>
+                        </div>
+                        <h3 style="margin-top: 15px;">Schritt 5: Minderung berechnen (§6a Abs. 6)</h3>
+                        <div style="background: #e0e7ff; padding: 12px; border-radius: 8px; font-family: monospace; font-size: 0.9em;">
+                            Überschuss = max(0, Einkommen_Eltern - Gesamtbedarf_Eltern)<br>
+                            Minderung = Überschuss × <strong>45%</strong> (bei Erwerbseinkommen)
+                        </div>
+                        <h3 style="margin-top: 15px;">Schritt 6: Kinderzuschlag berechnen</h3>
+                        <div style="background: #d1fae5; padding: 12px; border-radius: 8px; font-family: monospace; font-size: 0.9em;">
+                            <strong>Kinderzuschlag = max(0, Anzahl_Kinder × 292 € - Minderung)</strong>
+                        </div>
+                        <h3 style="margin-top: 15px;">Schritt 7: Hilfebedürftigkeitsprüfung (§6a Abs. 1 Nr. 3)</h3>
+                        <div style="background: #f8f9fa; padding: 10px; border-radius: 6px; font-family: monospace; font-size: 0.85em;">
+                            Mit KiZ + Wohngeld darf keine Hilfebedürftigkeit bestehen!<br>
+                            <strong>§6a Abs. 1a:</strong> Bis zu 100€ Lücke ist erlaubt bei Erwerbstätigkeit
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h2>Bildungs- und Teilhabepaket (BuT)</h2>
+                        <div style="background: #f8f9fa; padding: 15px; border-radius: 8px; font-family: monospace; font-size: 0.9em; margin-bottom: 15px;">
+                            <strong>Voraussetzung:</strong> Bezug von Wohngeld ODER Kinderzuschlag
+                        </div>
+                        <table style="margin-bottom: 15px;">
+                            <tr><th>Leistung</th><th>Betrag</th><th>Für</th></tr>
+                            <tr><td>Schulbedarf (§28 Abs. 3)</td><td>130 € (1. Aug) + 65 € (1. Feb)</td><td>Schulkinder</td></tr>
+                            <tr><td>Mittagessen (§28 Abs. 6)</td><td>individuelle Eingabe</td><td>Schul-/Kita-Kinder</td></tr>
+                            <tr><td>Kita-Erstattung</td><td>volle Erstattung der Kita-Kosten</td><td>Kita-Kinder</td></tr>
+                            <tr><td>Ausflüge (§28 Abs. 2)</td><td>individuelle Eingabe (Gesamtkosten/36)</td><td>alle Kinder</td></tr>
+                            <tr><td>Teilhabe (§28 Abs. 7)</td><td>15 €/Monat pro Kind</td><td>Kinder unter 18</td></tr>
+                        </table>
+                    </div>
+
+                    <div class="card">
+                        <h2>Quellenangaben</h2>
+                        <ul style="line-height: 1.8;">
+                            <li><strong>Elterngeld:</strong> Bundeselterngeld- und Elternzeitgesetz (BEEG), §2</li>
+                            <li><strong>ElterngeldPlus:</strong> BEEG §4a-4d</li>
+                            <li><strong>Kindergeld:</strong> Einkommensteuergesetz (EStG), §66</li>
+                            <li><strong>Wohngeld:</strong> Wohngeldgesetz (WoGG), Wohngeldreform 2023</li>
+                            <li><strong>Kinderzuschlag:</strong> Bundeskindergeldgesetz (BKGG), §6a</li>
+                            <li><strong>Bildungs- und Teilhabepaket:</strong> SGB II §28, SGB XII §34</li>
+                        </ul>
+                        <p style="margin-top: 15px; font-size: 0.85em; color: #666;">
+                            <em>Hinweis: Die verwendeten Werte entsprechen dem Stand 2024/2025. Für verbindliche Auskünfte wenden Sie sich bitte an die zuständigen Behörden.</em>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    const CFG = {"nettoIch": 0, "nettoPartner": 0, "bruttoIch": 0, "bruttoPartner": 0, "kaltmiete": 0, "heizkosten": 0, "kinderVorhanden": 0, "kinderSchule": 0, "kitaGebuehr": 0, "kitaEssen": 0, "mutterZusatzDauer": 0, "mutterZusatzStart": 7, "vaterDauer": 0, "vaterStart": 7, "kitaStart": 12, "mutterEGArt": "basis", "mutterTeilzeitPct": 50, "vaterEGArt": "basis", "vaterTeilzeitPct": 50, "geburtsmonat": 1, "wohnort": "", "wkIch": 0, "wkPartner": 0, "unterhaltMonatlich": 0, "egAbzugWogg": false, "kizOptimierung": false};
+
+    // =========================================================================
+    // KONSTANTEN
+    // =========================================================================
+    const KINDERGELD_PRO_KIND   = 250;
+    const ELTERNGELD_MIN        = 300;
+    const ELTERNGELD_MAX        = 1800;
+    const EGPLUS_MIN            = 150;
+    const EGPLUS_MAX            = 900;
+    const MAX_MB_GESAMT         = 14;
+    const MAX_MB_PRO_PERSON     = 12;
+
+    // =========================================================================
+    // ELTERNGELD-BERECHNUNG
+    // =========================================================================
+
+    function berechneErsatzrate(netto) {
+        if (netto <= 0)    return 1.0;
+        if (netto <= 1000) return Math.min(1.0, 0.67 + (1000 - netto) / 1000 * 0.33);
+        if (netto <= 1200) return 0.67;
+        return Math.max(0.65, 0.67 - (netto - 1200) / 2 * 0.001);
+    }
+
+    function berechneElterngeld(netto) {
+        if (netto <= 0) return ELTERNGELD_MIN;
+        return Math.round(Math.max(ELTERNGELD_MIN, Math.min(ELTERNGELD_MAX, netto * berechneErsatzrate(netto))) * 100) / 100;
+    }
+
+    function berechneElterngeldPlus(nettoVorher, teilzeitAnteil) {
+        if (teilzeitAnteil <= 0) return berechneElterngeld(nettoVorher);
+        if (teilzeitAnteil >= 1) return 0;
+        const basisEG = berechneElterngeld(nettoVorher);
+        const differenz = nettoVorher * (1 - teilzeitAnteil);
+        const egPlus = Math.min(differenz * berechneErsatzrate(nettoVorher), basisEG / 2);
+        return Math.round(Math.max(EGPLUS_MIN, Math.min(EGPLUS_MAX, egPlus)) * 100) / 100;
+    }
+
+    // =========================================================================
+    // WOHNGELD NACH WOGG
+    // =========================================================================
+
+    // Höchstbeträge für Miete nach Anlage 1 WoGG – alle 7 Mietstufen
+    // Werte: WoGG 2023 / 2. Fortschreibung (Stand 1.1.2025)
+    const WOGG_HOECHSTBETRAEGE_ALLE = {
+        1: {1:343, 2:416, 3:497, 4:580, 5:663, extra:82},
+        2: {1:382, 2:463, 3:553, 4:643, 5:736, extra:92},
+        3: {1:434, 2:526, 3:628, 4:730, 5:834, extra:103},
+        4: {1:511, 2:619, 3:737, 4:858, 5:982, extra:119},
+        5: {1:592, 2:717, 3:855, 4:994, 5:1136, extra:138},
+        6: {1:684, 2:829, 3:988, 4:1148, 5:1313, extra:159},
+        7: {1:759, 2:920, 3:1096, 4:1274, 5:1457, extra:176},
+    };
+
+    // Stadt → Mietstufe (WoGG-Anlage, Stand 2023/2025; Auswahl wichtiger Gemeinden)
+    const WOGG_STAEDTE = {
+        // VII
+        'germering':7,'gräfelfing':7,'grünwald':7,'haar':7,'herrsching':7,
+        'ismaning':7,'kirchheim bei münchen':7,'krailling':7,'landsberg am lech':7,
+        'münchen':7,'munich':7,'neubiberg':7,'oberschleißheim':7,'olching':7,
+        'puchheim':7,'unterschleißheim':7,'vaterstetten':7,'wolfratshausen':7,'gauting':7,
+        // VI
+        'augsburg':6,'berlin':6,'darmstadt':6,'erlangen':6,'frankfurt am main':6,
+        'frankfurt':6,'freiburg im breisgau':6,'freiburg':6,'freising':6,
+        'fürstenfeldbruck':6,'garching bei münchen':6,'garching':6,'heidelberg':6,
+        'ingolstadt':6,'mainz':6,'marburg':6,'marburg an der lahn':6,
+        'offenbach am main':6,'offenbach':6,'potsdam':6,'regensburg':6,
+        'rosenheim':6,'starnberg':6,'wiesbaden':6,
+        // V
+        'aschaffenburg':5,'bad homburg vor der höhe':5,'bad homburg':5,
+        'bamberg':5,'bergisch gladbach':5,'bonn':5,'braunschweig':5,
+        'düsseldorf':5,'dusseldorf':5,'fellbach':5,'hamm':5,'hanau':5,
+        'hannover':5,'karlsruhe':5,'kempten':5,'köln':5,'koeln':5,'cologne':5,
+        'konstanz':5,'landshut':5,'leinfelden-echterdingen':5,'leonberg':5,
+        'ludwigsburg':5,'mannheim':5,'mülheim an der ruhr':5,'münster':5,
+        'neu-ulm':5,'norderstedt':5,'nürnberg':5,'nuremberg':5,
+        'offenburg':5,'ravensburg':5,'reutlingen':5,'sindelfingen':5,
+        'stuttgart':5,'tübingen':5,'ulm':5,'waiblingen':5,'würzburg':5,
+        // IV
+        'aachen':4,'bielefeld':4,'bochum':4,'bottrop':4,'bremen':4,
+        'chemnitz':4,'dortmund':4,'dresden':4,'duisburg':4,'essen':4,
+        'erfurt':4,'gelsenkirchen':4,'hagen':4,'halle an der saale':4,
+        'heilbronn':4,'herne':4,'jena':4,'kassel':4,'kiel':4,'krefeld':4,
+        'leipzig':4,'lübeck':4,'magdeburg':4,'mönchengladbach':4,
+        'oberhausen':4,'osnabrück':4,'saarbrücken':4,'wuppertal':4,
+        // III
+        'bremerhaven':3,'cottbus':3,'dessau-roßlau':3,'gera':3,
+        'greifswald':3,'neubrandenburg':3,'rostock':3,'schwerin':3,
+        'stralsund':3,'wismar':3,'zwickau':3,
+        // II
+        'salzgitter':2,'wilhelmshaven':2,'pirmasens':2,
+    };
+
+    function lookupMietstufe(stadt) {
+        return WOGG_STAEDTE[stadt.toLowerCase().trim()] || null;
+    }
+
+    function getMietstufe() {
+        const manualVal = parseInt(document.getElementById('mietstufe_manual').value);
+        if (manualVal) return manualVal;
+        const detected = lookupMietstufe(document.getElementById('wohnort').value);
+        return detected || 4;
+    }
+
+    function updateMietstufe() {
+        const stadtInput = document.getElementById('wohnort').value.trim();
+        const badge      = document.getElementById('mietstufe-badge');
+        const manualSel  = document.getElementById('mietstufe_manual');
+        if (stadtInput) {
+            const ms = lookupMietstufe(stadtInput);
+            if (ms) {
+                const label = ['I','II','III','IV','V','VI','VII'][ms - 1];
+                badge.textContent = 'Mietstufe ' + label + ' (erkannt)';
+                badge.className   = 'mietstufe-badge';
+                badge.style.display = 'inline-flex';
+                manualSel.value = '';
+            } else {
+                badge.textContent = 'Nicht gefunden – bitte manuell wählen';
+                badge.className   = 'mietstufe-badge unbekannt';
+                badge.style.display = 'inline-flex';
+            }
+        } else {
+            badge.style.display = 'none';
+        }
+        berechneAlles();
+    }
+
+    // Heizkostenentlastung nach §12 Abs. 6 WoGG
+    const WOGG_HEIZKOSTEN = {1:110.40, 2:142.60, 3:170.20, 4:197.80, 5:225.40};
+    const WOGG_MEHRBETRAG_HEIZ = 27.60;
+
+    // Klimakomponente nach §12 Abs. 7 WoGG
+    const WOGG_KLIMA = {1:19.20, 2:24.80, 3:29.60, 4:34.40, 5:39.20};
+    const WOGG_MEHRBETRAG_KLIMA = 4.80;
+
+    // Koeffizienten a, b, c nach Anlage 2 WoGG
+    const WOGG_KOEFF = {
+        1:{a:0.04,  b:0.0004797, c:0.0000408},
+        2:{a:0.03,  b:0.0003571, c:0.0000304},
+        3:{a:0.02,  b:0.0002917, c:0.0000245},
+        4:{a:0.01,  b:0.0002163, c:0.0000176},
+        5:{a:0,     b:0.0001907, c:0.0000172},
+        6:{a:-0.01, b:0.0001722, c:0.0000166}
+    };
+
+    // Mindestwerte für M und Y nach Anlage 3 WoGG
+    const WOGG_MIN_M = {1:54,  2:67,  3:79,  4:92,  5:103, 6:103};
+    const WOGG_MIN_Y = {1:396, 2:679, 3:906, 4:1132,5:1358,6:1585};
+
+    // §19 Abs. 3 WoGG: Mindestwohngeld (2. Fortschreibung, ab 1.1.2025: 65 €, davor: 57 €)
+    const WOGG_MINDESTBETRAG = 65;
+
+    // Hilfsfunktion: WoGG-Tabellenwert mit Mehrbetrag für > 5 Personen
+    function wogLookup(tbl, extra, hm) {
+        return hm <= 5 ? tbl[hm] : tbl[5] + (hm - 5) * extra;
+    }
+
+    function berechneWohngeldMitElterngeld(haushaltsmitglieder, bruttoGehalt, elterngeld, kaltmiete,
+                                           wkMonatlich = 0, egAbzugRate = 0, unterhaltMonatlich = 0, mietstufe = 4) {
+        const n            = Math.min(haushaltsmitglieder, 6);
+        const msTab        = WOGG_HOECHSTBETRAEGE_ALLE[mietstufe] || WOGG_HOECHSTBETRAEGE_ALLE[4];
+        const hoechstbetrag = wogLookup(msTab,             msTab.extra,          haushaltsmitglieder);
+        const heizkosten    = wogLookup(WOGG_HEIZKOSTEN,   WOGG_MEHRBETRAG_HEIZ, haushaltsmitglieder);
+        const klima         = wogLookup(WOGG_KLIMA,        WOGG_MEHRBETRAG_KLIMA,haushaltsmitglieder);
+
+        const M     = Math.min(kaltmiete, hoechstbetrag + klima) + heizkosten;
+        const Y_raw = Math.max(0, bruttoGehalt - wkMonatlich) * 0.7
+                    + elterngeld * (1 - egAbzugRate)
+                    - unterhaltMonatlich;
+        const Y     = Math.max(0, Y_raw);
+        const M_eff = Math.max(M, WOGG_MIN_M[n] || 103);
+        const Y_eff = Math.max(Y, WOGG_MIN_Y[n] || 1585);
+
+        const {a, b, c} = WOGG_KOEFF[n] || WOGG_KOEFF[6];
+        const z4     = 1.15 * (M_eff - (a + b * M_eff + c * Y_eff) * Y_eff);
+        // §19 Abs. 2: unter 10 € kein Anspruch; §19 Abs. 3: Mindestwohngeld 65 € (ab 1.1.2025)
+        const wohngeld = z4 < 10 ? 0 : Math.max(WOGG_MINDESTBETRAG, Math.round(z4));
+
+        return {
+            wohngeld,
+            details: {
+                haushaltsmitglieder, hoechstbetrag, klimakomponente: klima,
+                heizkostenentlastung: heizkosten, kaltmiete,
+                M: M_eff, bruttoGehalt, wkMonatlich,
+                gehaltNachAbzug: Math.max(0, bruttoGehalt - wkMonatlich) * 0.7,
+                elterngeld, egAbzugRate, unterhaltMonatlich, Y: Y_eff, koeffizienten: {a, b, c}
+            }
+        };
+    }
+
+    // =========================================================================
+    // KINDERZUSCHLAG NACH §6a BKGG
+    // =========================================================================
+
+    // Regelbedarfsstufen 2026 (RBSFV 2026)
+    const REGELBEDARF = {
+        STUFE_1: 563,
+        STUFE_2: 506,
+        STUFE_3: 451,
+        STUFE_4: 471,
+        STUFE_5: 390,
+        STUFE_6: 357
+    };
+    const KIZ_HOECHSTBETRAG          = 292;
+    const KIZ_MINDESTEINKOMMEN_PAAR  = 900;
+    const KIZ_MINDESTEINKOMMEN_ALLEIN = 600;
+
+    // Anteil der Eltern an den Wohnkosten nach 12. Existenzminimumbericht der Bundesregierung
+    // (§6a Abs. 5 BKGG – nicht Kopfteil 2/n, sondern Bedarf-Quoten aus dem Existenzminimumbericht)
+    // Unterkunftsbedarf: Elternpaar 574 €/Monat, je Kind 129 €/Monat (12. EM-Bericht, Werte 2022/2023)
+    function kizElternAnteilWohnkosten(haushaltsmitglieder) {
+        const UNTERKUNFT_ELTERN = 574;
+        const UNTERKUNFT_KIND   = 129;
+        const kinder = Math.max(0, haushaltsmitglieder - 2);
+        return UNTERKUNFT_ELTERN / (UNTERKUNFT_ELTERN + kinder * UNTERKUNFT_KIND);
+    }
+
+    function berechneKinderzuschlagDetailliert(anzahlKinder, nettoErwerbseinkommen, elterngeld, warmmiete, wohngeld) {
+        const result = {kinderzuschlag: 0, details: {}};
+        if (anzahlKinder <= 0) return result;
+
+        const einkommenOhneTransfers = nettoErwerbseinkommen + elterngeld;
+
+        // Mindesteinkommensgrenze (§6a Abs. 1 Nr. 2)
+        if (einkommenOhneTransfers < KIZ_MINDESTEINKOMMEN_PAAR) {
+            result.details.ablehnungsgrund = 'Einkommen unter Mindestgrenze (900€)';
+            return result;
+        }
+
+        // Gesamtbedarf der Eltern (§6a Abs. 5)
+        const haushaltsmitglieder  = 2 + anzahlKinder;
+        const unterkunftEltern     = warmmiete * kizElternAnteilWohnkosten(haushaltsmitglieder);
+        const gesamtbedarfEltern   = 2 * REGELBEDARF.STUFE_2 + unterkunftEltern;
+
+        // Minderung (§6a Abs. 6)
+        const ueberschussEltern = Math.max(0, einkommenOhneTransfers - gesamtbedarfEltern);
+        const minderungEltern   = ueberschussEltern * 0.45;
+
+        let kinderzuschlag = Math.max(0, anzahlKinder * KIZ_HOECHSTBETRAG - minderungEltern);
+
+        // Hilfebedürftigkeitsprüfung (§6a Abs. 1 Nr. 3)
+        const gesamtbedarfFamilie  = 2 * REGELBEDARF.STUFE_2 + anzahlKinder * REGELBEDARF.STUFE_5 + warmmiete;
+        const verfuegbar           = einkommenOhneTransfers + wohngeld + kinderzuschlag + anzahlKinder * KINDERGELD_PRO_KIND;
+        if (gesamtbedarfFamilie - verfuegbar > 100) {
+            result.details.ablehnungsgrund = 'Hilfebedürftigkeit trotz KiZ (Lücke > 100€)';
+            return result;
+        }
+
+        kinderzuschlag = Math.round(kinderzuschlag * 100) / 100;
+        result.kinderzuschlag = kinderzuschlag;
+        result.details = {
+            anzahlKinder, kizHoechstbetragProKind: KIZ_HOECHSTBETRAG,
+            gesamtKizMax: anzahlKinder * KIZ_HOECHSTBETRAG,
+            gesamtbedarfEltern: Math.round(gesamtbedarfEltern * 100) / 100,
+            einkommenEltern: einkommenOhneTransfers,
+            ueberschussEltern: Math.round(ueberschussEltern * 100) / 100,
+            minderungEltern: Math.round(minderungEltern * 100) / 100,
+            kinderzuschlag
+        };
+        return result;
+    }
+
+    // =========================================================================
+    // BuT
+    // =========================================================================
+
+    function berechneBuTDetailliert(params, monat, kinderSchule, kinderKitaExist, babyInKita, kitaGebuehr, hatAnspruch) {
+        const r = {schulbedarf:0, mittagessenSchule:0, mittagessenKita:0, kitaErstattung:0, ausfluege:0, teilhabe:0, gesamt:0};
+        if (!hatAnspruch) return r;
+
+        // Schulbedarf: §28 Abs. 3 SGB II
+        const kalenderMonat = ((params.geburtsmonat - 1 + monat - 1) % 12) + 1;
+        if      (kalenderMonat === 8) r.schulbedarf = Math.round(kinderSchule * 130 * 100) / 100;
+        else if (kalenderMonat === 2) r.schulbedarf = Math.round(kinderSchule *  65 * 100) / 100;
+
+        r.mittagessenSchule = Math.round((params.butEssenSchuleGesamt || 0) * 100) / 100;
+        r.mittagessenKita   = Math.round((params.butEssenKitaGesamt   || 0) * 100) / 100;
+
+        // Ausflüge: §28 Abs. 2
+        let ausflMonat = 0;
+        for (const a of (params.butAusfluegeSchule || [])) ausflMonat += a / 36;
+        for (const a of (params.butAusfluegeKita   || [])) ausflMonat += a / 36;
+        if (babyInKita) ausflMonat += (params.butAusfluegeBaby || 0) / 36;
+        r.ausfluege = Math.round(ausflMonat * 100) / 100;
+
+        r.kitaErstattung = Math.round(kitaGebuehr * 100) / 100;
+
+        // Teilhabe: §28 Abs. 7
+        r.teilhabe = Math.round((kinderSchule + kinderKitaExist + 1) * 15 * 100) / 100;
+
+        r.gesamt = Math.round((r.schulbedarf + r.mittagessenSchule + r.mittagessenKita + r.kitaErstattung + r.ausfluege + r.teilhabe) * 100) / 100;
+        return r;
+    }
+
+    // =========================================================================
+    // SIMULATION
+    // =========================================================================
+
+    // Hilfsfunktion: Elternzeit-Monat für eine Person berechnen
+    function applyEZ(inEZ, egPlus, netto, teilzeit, egPlusBetrag, basisEG, personMB, gesamtMB) {
+        if (!inEZ) return {gehalt: netto, elterngeld: 0, personMB, gesamtMB};
+        const mbProMonat = egPlus ? 0.5 : 1.0;
+        const gehalt     = egPlus ? netto * teilzeit : 0;
+        let elterngeld   = 0;
+        if (personMB + mbProMonat <= MAX_MB_PRO_PERSON && gesamtMB + mbProMonat <= MAX_MB_GESAMT) {
+            elterngeld = egPlus ? egPlusBetrag : basisEG;
+            personMB  += mbProMonat;
+            gesamtMB  += mbProMonat;
+        }
+        return {gehalt, elterngeld, personMB, gesamtMB};
+    }
+
+    function simuliereSzenario(params, monate = 36) {
+        const ergebnisse        = [];
+        const egPartner         = berechneElterngeld(params.nettoPartner);
+        const egIch             = berechneElterngeld(params.nettoIch);
+        const egPlusPartner     = params.mutterEGPlus;
+        const egPlusIch         = params.vaterEGPlus;
+        const egPlusPartnerBetrag = egPlusPartner ? berechneElterngeldPlus(params.nettoPartner, params.mutterTeilzeit) : 0;
+        const egPlusIchBetrag     = egPlusIch     ? berechneElterngeldPlus(params.nettoIch,     params.vaterTeilzeit)  : 0;
+        const anzahlKinderGesamt  = params.kinderVorhanden + 1;
+        const haushaltsmitglieder = 2 + anzahlKinderGesamt;
+
+        function istMutterInEZ(monat) {
+            if (monat >= 1 && monat <= 6) return true;
+            return params.mutterZusatzDauer > 0
+                && monat >= params.mutterZusatzStart
+                && monat <  params.mutterZusatzStart + params.mutterZusatzDauer;
+        }
+        function istVaterInEZ(monat) {
+            return params.vaterDauer > 0
+                && monat >= params.vaterStart
+                && monat <  params.vaterStart + params.vaterDauer;
+        }
+
+        // Phase 1: Grundeinkommen (ohne KiZ-Bewilligungslogik)
+        let mutterMB = 0, vaterMB = 0, gesamtMB = 0;
+        const monatsEinkommen = [];
+
+        for (let monat = 1; monat <= monate; monat++) {
+            const mutterInEZ = istMutterInEZ(monat);
+            const vaterInEZ  = istVaterInEZ(monat);
+            const m = {monat};
+
+            const rm = applyEZ(mutterInEZ, egPlusPartner, params.nettoPartner, params.mutterTeilzeit, egPlusPartnerBetrag, egPartner, mutterMB, gesamtMB);
+            m.gehaltPartner    = rm.gehalt;
+            m.elterngeldPartner = rm.elterngeld;
+            mutterMB = rm.personMB; gesamtMB = rm.gesamtMB;
+
+            const rv = applyEZ(vaterInEZ, egPlusIch, params.nettoIch, params.vaterTeilzeit, egPlusIchBetrag, egIch, vaterMB, gesamtMB);
+            m.gehaltIch    = rv.gehalt;
+            m.elterngeldIch = rv.elterngeld;
+            vaterMB = rv.personMB; gesamtMB = rv.gesamtMB;
+
+            m.nettoGesamt = m.gehaltIch + m.gehaltPartner + m.elterngeldIch + m.elterngeldPartner;
+            m.mutterInEZ  = mutterInEZ;
+            m.vaterInEZ   = vaterInEZ;
+
+            // Brutto (für WG-Berechnung)
+            let bruttoGesamt = params.bruttoIch + params.bruttoPartner;
+            if (vaterInEZ)  bruttoGesamt -= egPlusIch     ? params.bruttoIch     * (1 - params.vaterTeilzeit)  : params.bruttoIch;
+            if (mutterInEZ) bruttoGesamt -= egPlusPartner ? params.bruttoPartner * (1 - params.mutterTeilzeit) : params.bruttoPartner;
+            m.bruttoGesamt = bruttoGesamt;
+
+            monatsEinkommen.push(m);
+        }
+        monatsEinkommen.mutterMB = mutterMB;
+        monatsEinkommen.vaterMB  = vaterMB;
+        monatsEinkommen.gesamtMB = gesamtMB;
+
+        // Phase 2: Kinderzuschlag mit 6-Monats-Bewilligungszeiträumen (§6a Abs. 7+8 BKGG)
+        const kizBewilligung = [];
+        // KiZ-Optimierung: Antrag erst stellen, wenn der gesamte 6-Monats-Bemessungszeitraum
+        // (6 Monate VOR dem Antrag) vollständig in der Vater-Elternzeit liegt.
+        // Beispiel: Vater-EZ ab Monat 13 → erster optimaler Antrag ab Monat 19
+        // (Bemessungszeitraum: M13–M18, alles EZ → niedrigstes Durchschnittseinkommen → höchster KiZ)
+        let naechsterAntragMoeglich = (params.kizOptimierung && params.vaterDauer >= 6)
+            ? params.vaterStart + 6
+            : 1;
+
+        for (let antragMonat = 1; antragMonat <= monate; antragMonat++) {
+            if (antragMonat < naechsterAntragMoeglich) continue;
+
+            let sumBrutto = 0, sumNetto = 0, sumEG = 0;
+            for (let i = antragMonat - 6; i < antragMonat; i++) {
+                if (i < 1) {
+                    sumBrutto += params.bruttoIch + params.bruttoPartner;
+                    sumNetto  += params.nettoIch  + params.nettoPartner;
+                } else {
+                    sumBrutto += monatsEinkommen[i - 1].bruttoGesamt;
+                    sumNetto  += monatsEinkommen[i - 1].gehaltIch + monatsEinkommen[i - 1].gehaltPartner;
+                    sumEG     += monatsEinkommen[i - 1].elterngeldIch + monatsEinkommen[i - 1].elterngeldPartner;
+                }
+            }
+            const avgBrutto    = sumBrutto / 6;
+            const avgNetto     = sumNetto  / 6;
+            const avgElterngeld = sumEG / 6;
+            const wkAvg        = (params.wkIch + params.wkPartner) / 12;
+            const egAbzugRate  = params.egAbzugWogg ? (1 / 6) : 0;
+            const avgWohngeld  = berechneWohngeldMitElterngeld(haushaltsmitglieder, avgBrutto, avgElterngeld, params.kaltmiete,
+                                     wkAvg, egAbzugRate, params.unterhaltMonatlich, params.mietstufe).wohngeld;
+            const kiz = berechneKinderzuschlagDetailliert(anzahlKinderGesamt, avgNetto, avgElterngeld, params.warmmiete, avgWohngeld).kinderzuschlag;
+
+            if (kiz > 0) {
+                const endMonat = Math.min(antragMonat + 5, monate);
+                kizBewilligung.push({startMonat: antragMonat, endMonat, betrag: kiz});
+                naechsterAntragMoeglich = endMonat + 1;
+            }
+        }
+
+        // Phase 3: Finale Berechnung
+        for (let monat = 1; monat <= monate; monat++) {
+            const basis = monatsEinkommen[monat - 1];
+            const m = {
+                monat,
+                gehaltIch:      basis.gehaltIch,
+                gehaltPartner:  basis.gehaltPartner,
+                elterngeldIch:  basis.elterngeldIch,
+                elterngeldPartner: basis.elterngeldPartner
+            };
+
+            m.kindergeld = anzahlKinderGesamt * KINDERGELD_PRO_KIND;
+
+            const elterngeldGesamt = basis.elterngeldIch + basis.elterngeldPartner;
+            // Werbungskosten nur für Personen, die tatsächlich arbeiten (nicht in voller EZ)
+            const wkIchM     = (!basis.vaterInEZ  || params.vaterEGPlus)  ? params.wkIch     / 12 : 0;
+            const wkPartnerM = (!basis.mutterInEZ || params.mutterEGPlus) ? params.wkPartner / 12 : 0;
+            const wkMonatlich = wkIchM + wkPartnerM;
+            const egAbzugRate = params.egAbzugWogg ? (1 / 6) : 0;
+            const wgResult = berechneWohngeldMitElterngeld(haushaltsmitglieder, basis.bruttoGesamt, elterngeldGesamt, params.kaltmiete,
+                                 wkMonatlich, egAbzugRate, params.unterhaltMonatlich, params.mietstufe);
+            m.wohngeld = wgResult.wohngeld;
+            m.wgY      = wgResult.details.Y;
+
+            m.kinderzuschlag = 0;
+            for (const bew of kizBewilligung) {
+                if (monat >= bew.startMonat && monat <= bew.endMonat) { m.kinderzuschlag = bew.betrag; break; }
+            }
+
+            m.kitaKosten = monat >= params.kitaStart ? (params.kitaGebuehr + params.kitaEssen) : 0;
+
+            const hatAnspruch     = m.wohngeld > 0 || m.kinderzuschlag > 0;
+            const kinderKitaExist = Math.max(0, params.kinderVorhanden - params.kinderSchule);
+            const babyInKita      = monat >= params.kitaStart;
+            m.butDetails  = berechneBuTDetailliert(params, monat, params.kinderSchule, kinderKitaExist, babyInKita, hatAnspruch ? m.kitaKosten : 0, hatAnspruch);
+            m.but         = m.butDetails.gesamt;
+            m.butBildung  = m.but - m.butDetails.kitaErstattung;
+            m.kitaNetto   = m.kitaKosten - m.butDetails.kitaErstattung;
+
+            m.einkommen         = basis.nettoGesamt + m.kindergeld + m.wohngeld + m.kinderzuschlag + m.but;
+            m.unterhaltGeleistet = params.unterhaltMonatlich;
+            m.verfuegbar        = m.einkommen - m.unterhaltGeleistet;
+            ergebnisse.push(m);
+        }
+
+        ergebnisse.mutterMB = monatsEinkommen.mutterMB;
+        ergebnisse.vaterMB  = monatsEinkommen.vaterMB;
+        ergebnisse.gesamtMB = monatsEinkommen.gesamtMB;
+        return ergebnisse;
+    }
+
+    // =========================================================================
+    // UI FUNKTIONEN
+    // =========================================================================
+
+    function getParams() {
+        const kaltmiete      = parseFloat(document.getElementById('kaltmiete').value)      || 0;
+        const heizkosten     = parseFloat(document.getElementById('heizkosten').value)     || 0;
+        const kinderSchule   = parseInt(document.getElementById('kinder_schule').value)    || 0;
+        const kinderVorhanden = parseInt(document.getElementById('kinder_vorhanden').value) || 0;
+        const kinderKitaExist = Math.max(0, kinderVorhanden - kinderSchule);
+
+        let butEssenSchule = [], butAusfluegeSchule = [];
+        for (let i = 0; i < kinderSchule; i++) {
+            butEssenSchule.push(parseFloat(document.getElementById('but_essen_s'     + i)?.value) || 0);
+            butAusfluegeSchule.push(parseFloat(document.getElementById('but_ausfluege_s' + i)?.value) || 0);
+        }
+        let butEssenKita = [], butAusfluegeKita = [];
+        for (let i = 0; i < kinderKitaExist; i++) {
+            butEssenKita.push(parseFloat(document.getElementById('but_essen_k'     + i)?.value) || 0);
+            butAusfluegeKita.push(parseFloat(document.getElementById('but_ausfluege_k' + i)?.value) || 0);
+        }
+
+        return {
+            nettoIch:      parseFloat(document.getElementById('netto_ich').value)      || 0,
+            nettoPartner:  parseFloat(document.getElementById('netto_partner').value)  || 0,
+            bruttoIch:     parseFloat(document.getElementById('brutto_ich').value)     || 0,
+            bruttoPartner: parseFloat(document.getElementById('brutto_partner').value) || 0,
+            kaltmiete, heizkosten, warmmiete: kaltmiete + heizkosten,
+            kinderVorhanden, kinderSchule,
+            kitaGebuehr:   parseFloat(document.getElementById('kita_gebuehr').value)  || 0,
+            kitaEssen:     parseFloat(document.getElementById('kita_essen').value)    || 0,
+            mutterZusatzDauer: parseInt(document.getElementById('mutter_zusatz_dauer').value) || 0,
+            mutterZusatzStart: parseInt(document.getElementById('mutter_zusatz_start').value) || 7,
+            vaterDauer:    parseInt(document.getElementById('vater_dauer').value)  || 0,
+            vaterStart:    parseInt(document.getElementById('vater_start').value)  || 7,
+            kitaStart:     parseInt(document.getElementById('kita_start').value)   || 12,
+            mutterEGPlus:  document.getElementById('mutter_eg_art').value === 'plus',
+            mutterTeilzeit: parseInt(document.getElementById('mutter_teilzeit').value) / 100,
+            vaterEGPlus:   document.getElementById('vater_eg_art').value === 'plus',
+            vaterTeilzeit: parseInt(document.getElementById('vater_teilzeit').value)  / 100,
+            geburtsmonat:  parseInt(document.getElementById('geburtsmonat').value) || 1,
+            wkIch:          parseFloat(document.getElementById('wk_ich').value)          || 0,
+            wkPartner:      parseFloat(document.getElementById('wk_partner').value)      || 0,
+            unterhaltMonatlich: parseFloat(document.getElementById('unterhalt_abzug').value) || 0,
+            egAbzugWogg:    document.getElementById('eg_abzug_wogg').checked,
+            butEssenSchuleGesamt: butEssenSchule.reduce((s, v) => s + v, 0),
+            butEssenKitaGesamt:   butEssenKita.reduce((s, v) => s + v, 0),
+            butEssenBaby:         parseFloat(document.getElementById('but_essen_baby')?.value)     || 0,
+            butAusfluegeSchule, butAusfluegeKita,
+            butAusfluegeBaby: parseFloat(document.getElementById('but_ausfluege_baby')?.value) || 0,
+            kizOptimierung: document.getElementById('kiz_optimierung').checked,
+            mietstufe: getMietstufe(),
+        };
+    }
+
+    function updateSlider(id) {
+        const val = document.getElementById(id).value;
+        const isMonat = ['kita_start', 'mutter_zusatz_start', 'vater_start'].includes(id);
+        document.getElementById(id + '_val').textContent = isMonat ? 'Monat ' + val : val + ' Monate';
+    }
+
+    function toggleEGPlus(person) {
+        const isPlus = document.getElementById(person + '_eg_art').value === 'plus';
+        document.getElementById(person + '_teilzeit_group').style.display = isPlus ? 'block' : 'none';
+    }
+
+    function updateTeilzeitSlider(person) {
+        document.getElementById(person + '_teilzeit_val').textContent = document.getElementById(person + '_teilzeit').value + '%';
+    }
+
+    function updateBuTFelder() {
+        const kinderSchule    = parseInt(document.getElementById('kinder_schule').value)    || 0;
+        const kinderVorhanden = parseInt(document.getElementById('kinder_vorhanden').value) || 0;
+        const kinderKitaExist = Math.max(0, kinderVorhanden - kinderSchule);
+        const container       = document.getElementById('but-felder');
+
+        const saved = {};
+        container.querySelectorAll('input').forEach(inp => { saved[inp.id] = inp.value; });
+
+        let html = '';
+        for (let i = 0; i < kinderSchule; i++) {
+            html += `<h3 style="font-size:0.85em;color:#555;margin:10px 0 5px;">Schulkind ${i+1}</h3>
+            <div class="input-row">
+                <div class="input-group"><label>Essensgeld/Monat</label><input type="number" id="but_essen_s${i}"     value="90"  oninput="berechneAlles()"></div>
+                <div class="input-group"><label>Ausflüge (36M ges.)</label><input type="number" id="but_ausfluege_s${i}" value="450" oninput="berechneAlles()"></div>
+            </div>`;
+        }
+        for (let i = 0; i < kinderKitaExist; i++) {
+            html += `<h3 style="font-size:0.85em;color:#555;margin:10px 0 5px;">Kita-Kind ${i+1}</h3>
+            <div class="input-row">
+                <div class="input-group"><label>Essensgeld/Monat</label><input type="number" id="but_essen_k${i}"     value="90"  oninput="berechneAlles()"></div>
+                <div class="input-group"><label>Ausflüge (36M ges.)</label><input type="number" id="but_ausfluege_k${i}" value="450" oninput="berechneAlles()"></div>
+            </div>`;
+        }
+        html += `<h3 style="font-size:0.85em;color:#555;margin:10px 0 5px;">Baby (ab Kita-Start)</h3>
+        <div class="input-row">
+            <div class="input-group"><label>Ausflüge (36M ges.)</label><input type="number" id="but_ausfluege_baby" value="450" oninput="berechneAlles()"></div>
+            <div class="input-group info-text" style="align-self:end;padding-bottom:10px;">Essensgeld: siehe Basisdaten → Kita-Erstattung</div>
+        </div>`;
+
+        container.innerHTML = html;
+        for (const [id, val] of Object.entries(saved)) {
+            const el = document.getElementById(id);
+            if (el) el.value = val;
+        }
+    }
+
+    function showTab(tabId) {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+        document.querySelector(`[onclick="showTab('${tabId}')"]`).classList.add('active');
+        document.getElementById('tab-' + tabId).classList.add('active');
+        const sel = document.getElementById('tab-select');
+        if (sel) sel.value = tabId;
+        window.dispatchEvent(new Event('resize'));
+    }
+
+    function toggleSidebar() {
+        const content = document.getElementById('sidebar-content');
+        const btn = document.getElementById('sidebar-toggle');
+        const isHidden = content.style.display === 'none';
+        content.style.display = isHidden ? '' : 'none';
+        btn.textContent = isHidden ? '\u25b2 Eingaben einklappen' : '\u25bc Eingaben anzeigen / bearbeiten';
+    }
+
+    function formatEuro(betrag) {
+        return betrag.toLocaleString('de-DE', {minimumFractionDigits:0, maximumFractionDigits:0}) + ' €';
+    }
+
+    function berechneAlles() {
+        const params = getParams();
+
+        const baselineParams = {...params,
+            mutterZusatzDauer: 6, mutterZusatzStart: 7,
+            vaterDauer: 0, vaterStart: 7, kitaStart: 12,
+            mutterEGPlus: false, vaterEGPlus: false,
+            kizOptimierung: false
+        };
+        const baseline = simuliereSzenario(baselineParams, 36);
+        const aktuell  = simuliereSzenario(params, 36);
+
+        const baselineTotal = baseline.reduce((s, m) => s + m.verfuegbar, 0);
+        const aktuellTotal  = aktuell.reduce((s, m) => s + m.verfuegbar, 0);
+        const diff          = aktuellTotal - baselineTotal;
+
+        // Elterngeld-Hinweis
+        const mutterGesamt = 6 + params.mutterZusatzDauer;
+        const vaterGesamt  = params.vaterDauer;
+        const egHinweis    = document.getElementById('eg-hinweis');
+        const totalMB      = aktuell.gesamtMB;
+        if (totalMB > 14) {
+            egHinweis.innerHTML = `<strong>Achtung:</strong> Max. 14 MB! Mutter ${aktuell.mutterMB} MB + Vater ${aktuell.vaterMB} MB = ${totalMB} MB → ${(totalMB - 14).toFixed(1)} MB unbezahlt!`;
+            egHinweis.style.display = 'block';
+        } else if (mutterGesamt + vaterGesamt > 0) {
+            const mArt = params.mutterEGPlus ? 'EG+' : 'Basis';
+            const vArt = params.vaterEGPlus  ? 'EG+' : 'Basis';
+            egHinweis.innerHTML = `Monatsbeträge: Mutter ${aktuell.mutterMB} MB (${mArt}) + Vater ${aktuell.vaterMB} MB (${vArt}) = ${totalMB} MB von max. 14 MB`;
+            egHinweis.style.display = 'block';
+        } else {
+            egHinweis.style.display = 'none';
+        }
+
+        // KiZ-Optimierungs-Info
+        const kizOptEl = document.getElementById('kiz-opt-info');
+        if (params.kizOptimierung && params.vaterDauer >= 6) {
+            const optMonat = params.vaterStart + 6;
+            const ersterKizIdx = aktuell.findIndex(m => m.kinderzuschlag > 0);
+            kizOptEl.style.display = 'block';
+            if (ersterKizIdx >= 0) {
+                const kizBetrag = aktuell[ersterKizIdx].kinderzuschlag;
+                const woggVorher = aktuell.slice(params.vaterStart - 1, optMonat - 1).reduce((s, m) => s + m.wohngeld, 0);
+                kizOptEl.innerHTML =
+                    `<strong>Erster KiZ-Antrag: Monat ${optMonat}</strong> ` +
+                    `(Bemessungszeitraum M${params.vaterStart}–${optMonat - 1}: vollständig in EZ)<br>` +
+                    `Wohngeld in M${params.vaterStart}–${optMonat - 1}: <strong>${formatEuro(woggVorher)}</strong> gesamt ` +
+                    `→ dann KiZ <strong>${formatEuro(kizBetrag)}/Monat</strong>`;
+            } else {
+                kizOptEl.innerHTML = `Kein KiZ-Anspruch ab Monat ${optMonat} ermittelt.`;
+            }
+        } else if (params.kizOptimierung) {
+            kizOptEl.style.display = 'block';
+            kizOptEl.textContent = 'KiZ-Optimierung benötigt ≥ 6 Monate Vater-Elternzeit.';
+        } else {
+            kizOptEl.style.display = 'none';
+        }
+
+        // Vergleich Tab
+        document.getElementById('baseline-total').textContent = formatEuro(baselineTotal);
+        document.getElementById('current-total').textContent  = formatEuro(aktuellTotal);
+        const mutterLabel = params.mutterEGPlus ? `Mutter: ${mutterGesamt}M EG+` : `Mutter: ${mutterGesamt}M`;
+        const vaterText   = params.vaterDauer > 0
+            ? (params.vaterEGPlus ? `Vater: ${params.vaterDauer}M EG+ ab M${params.vaterStart}` : `Vater: ${params.vaterDauer}M ab M${params.vaterStart}`)
+            : 'Vater: 0M';
+        document.getElementById('current-scenario-text').textContent = `${mutterLabel}, ${vaterText}`;
+
+        const diffEl = document.getElementById('diff-total');
+        diffEl.textContent = (diff >= 0 ? '+' : '') + formatEuro(diff);
+        diffEl.style.color = diff >= 0 ? '#10b981' : '#ef4444';
+
+        // Diff Tabelle
+        let diffHtml = '';
+        for (let i = 0; i < 36; i++) {
+            const d   = aktuell[i].verfuegbar - baseline[i].verfuegbar;
+            const cls = d > 0 ? 'diff-positive' : (d < 0 ? 'diff-negative' : '');
+            diffHtml += `<tr class="${cls}">
+                <td>${i + 1}</td>
+                <td class="amount">${formatEuro(baseline[i].verfuegbar)}</td>
+                <td class="amount">${formatEuro(aktuell[i].verfuegbar)}</td>
+                <td class="amount" style="color:${d >= 0 ? '#10b981' : '#ef4444'}">${d >= 0 ? '+' : ''}${formatEuro(d)}</td>
+            </tr>`;
+        }
+        document.getElementById('diff-tbody').innerHTML = diffHtml;
+
+        // Vergleichs-Chart
+        Plotly.newPlot('chart-vergleich', [
+            {x: baseline.map(m => 'M' + m.monat), y: baseline.map(m => m.verfuegbar), name: 'Baseline', type: 'scatter', mode: 'lines', line: {color: '#9ca3af', width: 2, dash: 'dash'}},
+            {x: aktuell.map(m =>  'M' + m.monat), y: aktuell.map(m =>  m.verfuegbar), name: 'Aktuell',  type: 'scatter', mode: 'lines', line: {color: '#667eea', width: 3}}
+        ], {margin:{t:30,b:40,l:60,r:20}, legend:{orientation:'h',y:1.1}, yaxis:{title:'EUR/Monat'}}, {responsive:true});
+
+        // Übersicht
+        const sum = (arr, key) => arr.reduce((s, m) => s + m[key], 0);
+        const sumGehalt        = sum(aktuell, 'gehaltIch') + sum(aktuell, 'gehaltPartner');
+        const sumEG            = sum(aktuell, 'elterngeldIch') + sum(aktuell, 'elterngeldPartner');
+        const sumKG            = sum(aktuell, 'kindergeld');
+        const sumWG            = sum(aktuell, 'wohngeld');
+        const sumKiz           = sum(aktuell, 'kinderzuschlag');
+        const sumBut           = sum(aktuell, 'butBildung');
+        const sumKitaErstattung = sum(aktuell, 'but') - sumBut;
+        const sumKita          = sum(aktuell, 'kitaNetto');
+        const sumVerf          = sum(aktuell, 'verfuegbar');
+        const sumUnterhalt     = sum(aktuell, 'unterhaltGeleistet');
+
+        document.getElementById('summary-grid').innerHTML = `
+            <div class="summary-item"><div class="value">${formatEuro(sumGehalt)}</div><div class="label">Gehälter</div></div>
+            <div class="summary-item"><div class="value">${formatEuro(sumEG)}</div><div class="label">Elterngeld</div></div>
+            <div class="summary-item positive"><div class="value">${formatEuro(sumKG)}</div><div class="label">Kindergeld</div></div>
+            <div class="summary-item ${sumWG  > 0 ? 'positive' : ''}"><div class="value">${formatEuro(sumWG)}</div><div class="label">Wohngeld</div></div>
+            <div class="summary-item ${sumKiz > 0 ? 'positive' : ''}"><div class="value">${formatEuro(sumKiz)}</div><div class="label">Kinderzuschlag</div></div>
+            <div class="summary-item ${sumBut > 0 ? 'positive' : ''}"><div class="value">${formatEuro(sumBut)}</div><div class="label">BuT (Bildung)</div></div>
+            <div class="summary-item ${sumKitaErstattung > 0 ? 'positive' : ''}"><div class="value">${formatEuro(sumKitaErstattung)}</div><div class="label">Kita-Erstattung</div></div>
+            <div class="summary-item ${sumKita > 0 ? 'negative' : ''}"><div class="value">${sumKita > 0 ? '-' : ''}${formatEuro(sumKita)}</div><div class="label">Kita (netto)</div></div>
+            ${sumUnterhalt > 0 ? `<div class="summary-item negative"><div class="value">-${formatEuro(sumUnterhalt)}</div><div class="label">Geleist. Unterhalt</div></div>` : ''}
+            <div class="summary-item highlight"><div class="value">${formatEuro(sumVerf)}</div><div class="label">Gesamteinkommen</div></div>`;
+
+        Plotly.newPlot('chart-einkommen', [
+            {x: aktuell.map(m => 'M'+m.monat), y: aktuell.map(m => m.gehaltIch + m.gehaltPartner), name: 'Gehälter',      type: 'bar',     marker:{color:'#667eea'}},
+            {x: aktuell.map(m => 'M'+m.monat), y: aktuell.map(m => m.elterngeldIch + m.elterngeldPartner), name: 'Elterngeld', type: 'bar', marker:{color:'#a78bfa'}},
+            {x: aktuell.map(m => 'M'+m.monat), y: aktuell.map(m => m.verfuegbar),  name: 'Gesamteinkommen', type: 'scatter', mode: 'lines', line:{color:'#10b981',width:3}}
+        ], {barmode:'stack', margin:{t:20,b:40,l:60,r:20}, legend:{orientation:'h',y:1.1}}, {responsive:true});
+
+        // WG-Grenzwert (Y bei dem Wohngeld = 0)
+        const wgTest = berechneWohngeldMitElterngeld(2 + aktuell[0].kindergeld / KINDERGELD_PRO_KIND, 0, 0, params.kaltmiete);
+        const M_val  = wgTest.details.M;
+        const koeff  = wgTest.details.koeffizienten;
+        const qa = koeff.c, qb = koeff.a + koeff.b * M_val, qc_val = -M_val;
+        const yGrenze = Math.round((-qb + Math.sqrt(qb*qb - 4*qa*qc_val)) / (2*qa));
+
+        // Detail Tabelle
+        let detailHtml = '';
+        aktuell.forEach(m => {
+            const yColor = m.wgY > yGrenze ? '#ef4444' : '#10b981';
+            const bd     = m.butDetails;
+            const butTip = bd.gesamt > 0
+                ? `BuT-Aufschlüsselung:\nSchulbedarf: ${formatEuro(bd.schulbedarf)}\nMittagessen Schule: ${formatEuro(bd.mittagessenSchule)}\nMittagessen Kita: ${formatEuro(bd.mittagessenKita)}\nAusflüge: ${formatEuro(bd.ausfluege)}\nTeilhabe: ${formatEuro(bd.teilhabe)}\nKita-Erstattung: ${formatEuro(bd.kitaErstattung)}\n─────────────\nGesamt BuT: ${formatEuro(bd.gesamt)}\nDavon Bildung: ${formatEuro(m.butBildung)}`
+                : 'Kein Anspruch (kein WG/KiZ)';
+            const kitaTip = m.kitaKosten > 0
+                ? `Kita-Kosten brutto: ${formatEuro(m.kitaKosten)}\nBuT-Erstattung: -${formatEuro(bd.kitaErstattung)}\n─────────────\nNetto-Kosten: ${formatEuro(m.kitaNetto)}`
+                : 'Kein Kind in Kita';
+            const gesamtTip = `Gesamteinkommen Monat ${m.monat}:\n` +
+                `Gehalt Ich: ${formatEuro(m.gehaltIch)}\nGehalt Partner: ${formatEuro(m.gehaltPartner)}\n` +
+                `Elterngeld Ich: ${formatEuro(m.elterngeldIch)}\nElterngeld Partner: ${formatEuro(m.elterngeldPartner)}\n` +
+                `Kindergeld: ${formatEuro(m.kindergeld)}\nWohngeld: ${formatEuro(m.wohngeld)}\n` +
+                `Kinderzuschlag: ${formatEuro(m.kinderzuschlag)}\nBuT (Bildung): ${formatEuro(m.butBildung)}\n` +
+                `BuT (Kita-Erstattung): ${formatEuro(bd.kitaErstattung)}\n` +
+                (m.unterhaltGeleistet > 0 ? `Geleisteter Unterhalt: -${formatEuro(m.unterhaltGeleistet)}\n` : '') +
+                `─────────────\nGesamteinkommen: ${formatEuro(m.verfuegbar)}`;
+            detailHtml += `<tr>
+                <td>${m.monat}</td>
+                <td class="amount">${formatEuro(m.gehaltIch + m.gehaltPartner)}</td>
+                <td class="amount">${formatEuro(m.elterngeldIch + m.elterngeldPartner)}</td>
+                <td class="amount">${formatEuro(m.kindergeld)}</td>
+                <td class="amount" style="color:${yColor};font-size:0.8em;" title="WG entfällt ab Y > ${formatEuro(yGrenze)}">${formatEuro(m.wgY)}</td>
+                <td class="amount">${formatEuro(m.wohngeld)}</td>
+                <td class="amount">${formatEuro(m.kinderzuschlag)}</td>
+                <td class="amount" title="${butTip}" style="cursor:help;">${formatEuro(m.butBildung)}</td>
+                <td class="amount ${m.kitaNetto > 0 ? 'negative' : 'positive'}" title="${kitaTip}" style="cursor:help;">${m.kitaNetto > 0 ? '-' : ''}${formatEuro(m.kitaNetto)}</td>
+                <td class="amount" title="${gesamtTip}" style="cursor:help;"><strong>${formatEuro(m.verfuegbar)}</strong></td>
+            </tr>`;
+        });
+        document.getElementById('detail-tbody').innerHTML = detailHtml;
+
+        Plotly.newPlot('chart-leistungen', [
+            {x: aktuell.map(m => 'M'+m.monat), y: aktuell.map(m => m.kindergeld),     name: 'Kindergeld',     type: 'bar', marker:{color:'#10b981'}},
+            {x: aktuell.map(m => 'M'+m.monat), y: aktuell.map(m => m.wohngeld),       name: 'Wohngeld',       type: 'bar', marker:{color:'#3b82f6'}},
+            {x: aktuell.map(m => 'M'+m.monat), y: aktuell.map(m => m.kinderzuschlag), name: 'Kinderzuschlag', type: 'bar', marker:{color:'#f59e0b'}},
+            {x: aktuell.map(m => 'M'+m.monat), y: aktuell.map(m => m.butBildung),     name: 'BuT (Bildung)',  type: 'bar', marker:{color:'#8b5cf6'}}
+        ], {barmode:'stack', margin:{t:20,b:40,l:60,r:20}, legend:{orientation:'h',y:1.1}}, {responsive:true});
+    }
+
+    // =========================================================================
+    // INITIALISIERUNG
+    // =========================================================================
+
+    // Formular mit Startwerten aus CONFIG befüllen
+    document.getElementById('netto_ich').value           = CFG.nettoIch;
+    document.getElementById('netto_partner').value       = CFG.nettoPartner;
+    document.getElementById('brutto_ich').value          = CFG.bruttoIch;
+    document.getElementById('brutto_partner').value      = CFG.bruttoPartner;
+    document.getElementById('kaltmiete').value           = CFG.kaltmiete;
+    document.getElementById('heizkosten').value          = CFG.heizkosten;
+    document.getElementById('kinder_vorhanden').value    = CFG.kinderVorhanden;
+    document.getElementById('kinder_schule').value       = CFG.kinderSchule;
+    document.getElementById('kita_gebuehr').value        = CFG.kitaGebuehr;
+    document.getElementById('kita_essen').value          = CFG.kitaEssen;
+    document.getElementById('mutter_zusatz_dauer').value = CFG.mutterZusatzDauer;
+    document.getElementById('mutter_zusatz_start').value = CFG.mutterZusatzStart;
+    document.getElementById('vater_dauer').value         = CFG.vaterDauer;
+    document.getElementById('vater_start').value         = CFG.vaterStart;
+    document.getElementById('kita_start').value          = CFG.kitaStart;
+    document.getElementById('mutter_teilzeit').value     = CFG.mutterTeilzeitPct;
+    document.getElementById('vater_teilzeit').value      = CFG.vaterTeilzeitPct;
+    document.getElementById('mutter_eg_art').value       = CFG.mutterEGArt;
+    document.getElementById('vater_eg_art').value        = CFG.vaterEGArt;
+    document.getElementById('geburtsmonat').value        = CFG.geburtsmonat;
+    document.getElementById('wk_ich').value              = CFG.wkIch            ?? 0;
+    document.getElementById('wk_partner').value          = CFG.wkPartner        ?? 0;
+    document.getElementById('unterhalt_abzug').value     = CFG.unterhaltMonatlich ?? 0;
+    document.getElementById('wohnort').value              = CFG.wohnort ?? '';
+    if (CFG.mietstufe) document.getElementById('mietstufe_manual').value = CFG.mietstufe;
+    // Datalist mit allen bekannten Städten befüllen
+    const dl = document.getElementById('wohnort-list');
+    Object.keys(WOGG_STAEDTE).forEach(k => {
+        const opt = document.createElement('option');
+        opt.value = k.charAt(0).toUpperCase() + k.slice(1);
+        dl.appendChild(opt);
+    });
+    if (CFG.wohnort) updateMietstufe();
+    document.getElementById('eg_abzug_wogg').checked     = CFG.egAbzugWogg      ?? false;
+    document.getElementById('kiz_optimierung').checked   = CFG.kizOptimierung   ?? false;
+
+    // Slider-Labels, EG+-Felder, BuT-Felder und erste Berechnung
+    ['mutter_zusatz_dauer', 'mutter_zusatz_start', 'vater_dauer', 'vater_start', 'kita_start'].forEach(updateSlider);
+    toggleEGPlus('mutter');
+    toggleEGPlus('vater');
+    updateTeilzeitSlider('mutter');
+    updateTeilzeitSlider('vater');
+    updateBuTFelder();
+    berechneAlles();
+
+    // Sidebar auf kleinen Bildschirmen beim Start einklappen
+    if (window.innerWidth <= 640) {
+        document.getElementById('sidebar-content').style.display = 'none';
+    }
+    </script>
+</body>
+</html>
